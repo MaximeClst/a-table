@@ -2,13 +2,13 @@ from pathlib import Path
 import json,re,html
 root=Path(__file__).resolve().parents[2];out=Path(__file__).parent/'dist'
 def fmt(x):return f'{x:g}'.replace('.',',')
-labels={'poulet':'Filet de poulet','steak':'Steak haché 20 % MG','thon':'Thon au naturel','sardines':'Sardines à l’huile','riz':'Riz blanc','pates':'Pâtes classiques','pdt':'Pommes de terre','haricots':'Haricots verts','tomate':'Tomates','concombre':'Concombre','pomme':'Pomme','poire':'Poire','banane':'Banane','cacahuete':'Beurre de cacahuète','huile':'Huile','whey':'Whey goût cookies','jus':'Jus de pomme sans sucres ajoutés','fromage_blanc':'Fromage blanc 0 %','oeuf':'Œufs entiers','biscotte_seigle':'Biscottes de seigle','galette':'Galettes de riz'}
-menus=json.loads((root/'menus/calculs-menus-v11.json').read_text());days=[]
+labels={'poulet':'Filet de poulet','steak':'Steak haché 20 % MG','thon':'Thon au naturel','sardines':'Sardines à l’huile','riz':'Riz blanc','pates':'Pâtes classiques','pdt':'Pommes de terre','haricots':'Haricots verts','tomate':'Tomates','concombre':'Concombre','pomme':'Pomme','poire':'Poire','banane':'Banane','cacahuete':'Beurre de cacahuète','huile':'Huile','whey':'Whey goût cookies','jus':'Jus de pomme sans sucres ajoutés','fromage_blanc':'Fromage blanc 0 %','oeuf':'Œufs entiers','blanc_oeuf':'Blancs d’œufs','biscotte_seigle':'Biscottes de seigle','galette':'Galettes de riz'}
+menus=json.loads((root/'menus/calculs-menus-v12.json').read_text());days=[]
 def ings(q):
  out=[]
  for k,v in q.items():
   unit='g';state=''
-  if k in ['oeuf','biscotte_seigle','galette']:v=v/{'oeuf':50,'biscotte_seigle':10,'galette':7}[k];unit='';state={'oeuf':'à cuire, jaunes conservés','biscotte_seigle':'10 g / pièce estimés','galette':'7 g / pièce estimés'}[k]
+  if k in ['oeuf','blanc_oeuf','biscotte_seigle','galette']:v=v/{'oeuf':50,'blanc_oeuf':33,'biscotte_seigle':10,'galette':7}[k];unit='';state={'oeuf':'à cuire, jaunes conservés','blanc_oeuf':'≈ 33 g / blanc, ou blanc liquide','biscotte_seigle':'10 g / pièce estimés','galette':'7 g / pièce estimés'}[k]
   elif k=='jus':unit='ml'
   elif k in ['poulet','steak','riz','pates']:state='pesé cuit'
   elif k=='pdt':state='épluchées, cuites à l’eau'
@@ -56,7 +56,7 @@ for c in chunks[1:]:
  heading,_,body=c.partition('\n');heading=heading.lstrip('# ')
  if not body.strip():continue
  steps.append({'title':heading,'html':render(body)})
-notes=(root/'MENUS-4-JOURS-V11.md').read_text();sections=re.split(r'(?=^## )',notes,flags=re.M)
+notes=(root/'MENUS-4-JOURS-V12.md').read_text();sections=re.split(r'(?=^## )',notes,flags=re.M)
 info=[{'title':c.split('\n')[0][3:],'html':render(c.split('\n',1)[1])} for c in sections if c.startswith(('## Pesées','## Cibles','## Idées','## Sources'))]
-(out/'data.json').write_text(json.dumps({'edition':'2026-11-14-v11','days':days,'shopping':shopping,'steps':steps,'info':info},ensure_ascii=False))
+(out/'data.json').write_text(json.dumps({'edition':'2026-11-29-v12b','days':days,'shopping':shopping,'steps':steps,'info':info},ensure_ascii=False))
 print('4 journées,',sum(len(d['breakfasts']) for d in days),'petits déjeuners au choix,',sum(len(d['meals']) for d in days),'repas,',sum(len(g['items']) for g in shopping),'courses,',len(steps),'étapes')
