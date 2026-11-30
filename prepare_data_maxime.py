@@ -1,0 +1,123 @@
+"""Données d'affichage du profil Maxime (recomposition) : dist/data-maxime.json.
+
+Sources : maxime/donnees/calculs-homme-v1.json, maxime/menus/MENUS-HOMME-RECOMPO.md,
+maxime/courses/LISTE-COURSES-HOMME-RECOMPO.md. Même schéma que data.json (profil Elodie).
+"""
+from pathlib import Path
+import json, re, html
+
+root = Path(__file__).resolve().parents[2]
+out = Path(__file__).parent / 'dist'
+src = root / 'maxime'
+
+
+def fmt(x):
+    return f'{x:g}'.replace('.', ',')
+
+
+labels = {'poulet': 'Filet de poulet', 'steak': 'Steak haché 20 % MG', 'thon': 'Thon au naturel',
+          'sardines': 'Sardines à l’huile', 'riz': 'Riz blanc', 'pates': 'Pâtes classiques',
+          'haricots': 'Haricots verts', 'tomate': 'Tomates', 'concombre': 'Concombre', 'banane': 'Banane',
+          'cacahuete': 'Beurre de cacahuète', 'huile': 'Huile', 'whey': 'Whey NPL Anabolic',
+          'jus': 'Jus de pomme sans sucres ajoutés', 'oeuf': 'Œufs entiers', 'galette': 'Galettes de riz',
+          'pain_mie': 'Pain de mie complet', 'jambon_poulet': 'Jambon de poulet', 'emmental': 'Emmental',
+          'miel': 'Miel'}
+units = {'oeuf': (50, 'œuf', 'œufs', 'au plat ou brouillés, sans matière grasse'),
+         'galette': (7, 'galette', 'galettes', '7 g / pièce estimés'),
+         'pain_mie': (25, 'tranche', 'tranches', '25 g / tranche à vérifier')}
+states = {'poulet': 'pesé cuit', 'steak': 'pesé cuit', 'riz': 'pesé cuit', 'pates': 'pesées cuites',
+          'thon': 'égoutté', 'sardines': 'égouttées', 'haricots': 'égouttés', 'banane': 'sans peau',
+          'whey': 'à l’eau, sauf shaker de séance', 'jambon_poulet': '1 tranche ≈ 30 g'}
+
+
+def ings(q):
+    res = []
+    for k, v in q.items():
+        if k in units:
+            w, one, many, state = units[k]
+            c = v / w
+            amount = f'{fmt(round(c, 1))} {one if c <= 1 else many}'
+        else:
+            amount = fmt(v) + (' ml' if k == 'jus' else ' g')
+            state = states.get(k, '')
+        res.append({'key': k, 'name': labels[k], 'amount': amount, 'state': state})
+    return res
+
+
+desc = {'CrossFit': 'Séance de CrossFit en fin de journée',
+        'Calisthénie A': 'Séance de calisthénie en fin de journée',
+        'Calisthénie B': 'Séance de calisthénie en fin de journée',
+        'Repos': 'Les 4 jours sans séance de la semaine'}
+calc = json.loads((src / 'donnees/calculs-homme-v1.json').read_text())
+days = []
+for name, day in calc.items():
+    meals = [{'name': m['prise'], 'ingredients': ings(m['quantites_g_sauf_jus_ml']), 'q': m['quantites_g_sauf_jus_ml'],
+              'macros': m['apports'], **({'note': m['note']} if m.get('note') else {})} for m in day['prises']]
+    days.append({'name': name, 'type': 'training' if day['type'] == 'entrainement' else 'rest', 'desc': desc.get(name, ''),
+                 'meals': meals, 'breakfasts': [], 'total': day['total']})
+
+shopping = []
+current = None
+for line in (src / 'courses/LISTE-COURSES-HOMME-RECOMPO.md').read_text().splitlines():
+    if line.startswith('## '):
+        current = {'title': line[3:], 'items': []}
+    if line.startswith('| ☐'):
+        row = [x.strip().replace('**', '') for x in line.strip('|').split('|')]
+        if not current['items']:
+            shopping.append(current)
+        current['items'].append({'id': 'm-item-' + str(sum(len(g['items']) for g in shopping)),
+                                 'name': row[0].replace('☐', '').strip(), 'quantity': row[1], 'note': row[2], 'key': None})
+
+
+def inline(t):
+    t = html.escape(t)
+    t = re.sub(r'\*\*(.*?)\*\*', r'<strong>\1</strong>', t)
+    t = re.sub(r'\[([^\]]+)\]\((https?[^)]+)\)', r'<a href="\2" target="_blank" rel="noopener">\1 ↗</a>', t)
+    return re.sub(r'\[([^\]]+)\]\([^)]+\)', r'\1', t)
+
+
+def render(s):
+    result, table = [], False
+    for l in s.strip().splitlines():
+        l = l.strip()
+        if not l or l.startswith('<!--'):
+            continue
+        if l.startswith('|'):
+            cells = [x.strip() for x in l.strip('|').split('|')]
+            if all(re.fullmatch('[-: ]+', c) for c in cells):
+                continue
+            if not table:
+                result.append('<div class="table-scroll" tabindex="0" role="region" aria-label="Tableau, défilement horizontal possible"><table>')
+                table, tag = True, 'th'
+            else:
+                tag = 'td'
+            result.append('<tr>' + ''.join(f'<{tag}>{inline(c)}</{tag}>' for c in cells) + '</tr>')
+            continue
+        if table:
+            result.append('</table></div>')
+            table = False
+        if l.startswith('#'):
+            result.append('<h4>' + inline(l.lstrip('# ')) + '</h4>')
+        elif l.startswith('- '):
+            result.append('<p class="bullet">' + inline(l[2:]) + '</p>')
+        else:
+            result.append('<p>' + inline(l) + '</p>')
+    if table:
+        result.append('</table></div>')
+    return ''.join(result)
+
+
+md = (src / 'menus/MENUS-HOMME-RECOMPO.md').read_text()
+sections = {c.split('\n')[0][3:]: c.split('\n', 1)[1] for c in re.split(r'(?=^## )', md, flags=re.M) if c.startswith('## ')}
+prep = sections['Repas rapides : comment les préparer']
+batch, _, rest = prep.partition('| Repas |')
+recipes, _, volume = ('| Repas |' + rest).partition('**Pour manger moins de volume**')
+steps = [{'title': 'Préparation de la semaine (environ 40 minutes)', 'html': render(batch)},
+         {'title': 'Les repas express', 'html': render(recipes)},
+         {'title': 'Pour manger moins de volume', 'html': render('**Pour manger moins de volume**' + volume)},
+         {'title': 'Échanges possibles à protéines égales', 'html': render(sections['Échanges possibles à protéines égales'])}]
+info = [{'title': t, 'html': render(sections[t])} for t in ('Cibles et hypothèses', 'Pesées', 'Sources et références')]
+(out / 'data-maxime.json').write_text(json.dumps({'edition': '2026-11-29-homme-v1', 'days': days, 'shopping': shopping,
+                                                  'steps': steps, 'info': info}, ensure_ascii=False))
+print(len(days), 'journées,', sum(len(d['meals']) for d in days), 'repas,',
+      sum(len(g['items']) for g in shopping), 'courses,', len(steps), 'étapes')

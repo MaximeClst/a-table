@@ -1,0 +1,22 @@
+{
+  "name": "À table — Mon carnet alimentaire",
+  "short_name": "À table",
+  "description": "Menus, courses et préparation : profils Elodie et Maxime.",
+  "lang": "fr",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f5ef",
+  "theme_color": "#eeefe5",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Profil Elodie", "url": "/?profil=elodie", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Profil Maxime", "url": "/?profil=maxime", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+  ]
+}
