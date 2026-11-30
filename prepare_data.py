@@ -3,7 +3,7 @@ import json,re,html
 root=Path(__file__).resolve().parents[2];out=Path(__file__).parent/'dist'
 def fmt(x):return f'{x:g}'.replace('.',',')
 labels={'poulet':'Filet de poulet','steak':'Steak haché 20 % MG','thon':'Thon au naturel','sardines':'Sardines à l’huile','riz':'Riz blanc','pates':'Pâtes classiques','pdt':'Pommes de terre','haricots':'Haricots verts','tomate':'Tomates','concombre':'Concombre','pomme':'Pomme','poire':'Poire','banane':'Banane','cacahuete':'Beurre de cacahuète','huile':'Huile','whey':'Whey goût cookies','jus':'Jus de pomme sans sucres ajoutés','fromage_blanc':'Fromage blanc 0 %','oeuf':'Œufs entiers','blanc_oeuf':'Blancs d’œufs','biscotte_seigle':'Biscottes de seigle','galette':'Galettes de riz'}
-menus=json.loads((root/'menus/calculs-menus-v12.json').read_text());days=[]
+menus=json.loads((root/'elodie/donnees/calculs-menus-v13.json').read_text());days=[]
 def ings(q):
  out=[]
  for k,v in q.items():
@@ -21,7 +21,7 @@ for name,day in menus.items():
  days.append({'name':name,'type':'training' if 'Entraînement' in name else 'rest','meals':meals,'breakfasts':breakfasts,'total':day['total']})
 shopkeys=[('Œufs','oeuf'),('Filets de poulet','poulet'),('Fromage blanc','fromage_blanc'),('Sardines','sardines'),('Biscottes','biscotte_seigle'),('Galettes','galette'),('Tomates','tomate'),('Concombre','concombre'),('Pommes de terre',None),('Pommes','pomme'),('Poires','poire'),('Huile','huile')]
 shopping=[];current=None
-for line in (root/'LISTE-COURSES-4-JOURS.md').read_text().splitlines():
+for line in (root/'elodie/courses/LISTE-COURSES-4-JOURS.md').read_text().splitlines():
  if line.startswith('## '):current={'title':line[3:],'items':[]}
  if line.startswith('<!--'):continue
  if line.startswith('| ☐'):
@@ -51,12 +51,12 @@ def render(s):
   else:result.append('<p>'+inline(l)+'</p>')
  if table:result.append('</table></div>')
  return ''.join(result)
-batch=(root/'BATCHCOOKING-4-JOURS.md').read_text();chunks=re.split(r'(?=^#{2,3} )',batch,flags=re.M);steps=[]
+batch=(root/'elodie/batch-cooking/BATCHCOOKING-4-JOURS.md').read_text();chunks=re.split(r'(?=^#{2,3} )',batch,flags=re.M);steps=[]
 for c in chunks[1:]:
  heading,_,body=c.partition('\n');heading=heading.lstrip('# ')
  if not body.strip():continue
  steps.append({'title':heading,'html':render(body)})
-notes=(root/'MENUS-4-JOURS-V12.md').read_text();sections=re.split(r'(?=^## )',notes,flags=re.M)
+notes=(root/'elodie/menus/MENUS-4-JOURS-V13.md').read_text();sections=re.split(r'(?=^## )',notes,flags=re.M)
 info=[{'title':c.split('\n')[0][3:],'html':render(c.split('\n',1)[1])} for c in sections if c.startswith(('## Pesées','## Cibles','## Idées','## Sources'))]
-(out/'data.json').write_text(json.dumps({'edition':'2026-11-29-v12b','days':days,'shopping':shopping,'steps':steps,'info':info},ensure_ascii=False))
+(out/'data.json').write_text(json.dumps({'edition':'2026-11-30-v13','days':days,'shopping':shopping,'steps':steps,'info':info},ensure_ascii=False))
 print('4 journées,',sum(len(d['breakfasts']) for d in days),'petits déjeuners au choix,',sum(len(d['meals']) for d in days),'repas,',sum(len(g['items']) for g in shopping),'courses,',len(steps),'étapes')
