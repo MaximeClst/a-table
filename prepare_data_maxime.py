@@ -1,6 +1,6 @@
 """Données d'affichage du profil Maxime (recomposition) : dist/data-maxime.json.
 
-Sources : maxime/donnees/calculs-homme-v1.json, maxime/menus/MENUS-HOMME-RECOMPO.md,
+Sources : maxime/donnees/calculs-homme-v2.json, maxime/menus/MENUS-HOMME-RECOMPO.md,
 maxime/courses/LISTE-COURSES-HOMME-RECOMPO.md. Même schéma que data.json (profil Elodie).
 """
 from pathlib import Path
@@ -21,13 +21,18 @@ labels = {'poulet': 'Filet de poulet', 'steak': 'Steak haché 20 % MG', 'thon': 
           'cacahuete': 'Beurre de cacahuète', 'huile': 'Huile', 'whey': 'Whey NPL Anabolic',
           'jus': 'Jus de pomme sans sucres ajoutés', 'oeuf': 'Œufs entiers', 'galette': 'Galettes de riz',
           'pain_mie': 'Pain de mie complet', 'jambon_poulet': 'Jambon de poulet', 'emmental': 'Emmental',
-          'miel': 'Miel'}
-units = {'oeuf': (50, 'œuf', 'œufs', 'au plat ou brouillés, sans matière grasse'),
+          'miel': 'Miel', 'dattes': 'Dattes', 'pompote': 'Pom’Potes', 'bonbons': 'Bonbons Trolli', 'creatine_npl': 'NPL Anabolic Creatine',
+          'nouilles': 'Nouilles instantanées', 'pdt': 'Pommes de terre', 'legumes': 'Légumes variés', 'sauce_huitre': 'Sauce d’huître'}
+units = {'oeuf': (50, 'œuf', 'œufs', 'dur, au plat ou brouillé, sans matière grasse'),
          'galette': (7, 'galette', 'galettes', '7 g / pièce estimés'),
-         'pain_mie': (25, 'tranche', 'tranches', '25 g / tranche à vérifier')}
+         'pain_mie': (25, 'tranche', 'tranches', '25 g / tranche à vérifier'),
+         'pompote': (90, 'gourde', 'gourdes', 'gourde de 90 g')}
 states = {'poulet': 'pesé cuit', 'steak': 'pesé cuit', 'riz': 'pesé cuit', 'pates': 'pesées cuites',
           'thon': 'égoutté', 'sardines': 'égouttées', 'haricots': 'égouttés', 'banane': 'sans peau',
-          'whey': 'à l’eau, sauf shaker de séance', 'jambon_poulet': '1 tranche ≈ 30 g'}
+          'whey': 'à l’eau', 'jambon_poulet': '1 tranche ≈ 30 g',
+          'nouilles': 'bloc sec, sans les sachets', 'pdt': 'épluchées, cuites à l’eau', 'dattes': 'dénoyautées',
+          'legumes': 'pour le bouillon', 'sauce_huitre': 'dans le bouillon', 'bonbons': 'juste après la séance',
+          'creatine_npl': '1 dose dans 300 ml d’eau, avant et pendant'}
 
 
 def ings(q):
@@ -48,7 +53,7 @@ desc = {'CrossFit': 'Séance de CrossFit en fin de journée',
         'Calisthénie A': 'Séance de calisthénie en fin de journée',
         'Calisthénie B': 'Séance de calisthénie en fin de journée',
         'Repos': 'Les 4 jours sans séance de la semaine'}
-calc = json.loads((src / 'donnees/calculs-homme-v1.json').read_text())
+calc = json.loads((src / 'donnees/calculs-homme-v2.json').read_text())
 days = []
 for name, day in calc.items():
     meals = [{'name': m['prise'], 'ingredients': ings(m['quantites_g_sauf_jus_ml']), 'q': m['quantites_g_sauf_jus_ml'],
@@ -116,8 +121,8 @@ steps = [{'title': 'Préparation de la semaine (environ 40 minutes)', 'html': re
          {'title': 'Les repas express', 'html': render(recipes)},
          {'title': 'Pour manger moins de volume', 'html': render('**Pour manger moins de volume**' + volume)},
          {'title': 'Échanges possibles à protéines égales', 'html': render(sections['Échanges possibles à protéines égales'])}]
-info = [{'title': t, 'html': render(sections[t])} for t in ('Cibles et hypothèses', 'Pesées', 'Sources et références')]
-(out / 'data-maxime.json').write_text(json.dumps({'edition': '2026-11-29-homme-v1', 'days': days, 'shopping': shopping,
+info = [{'title': t, 'html': render(sections[t])} for t in ('Repas manqué ou décalé', 'Cibles et hypothèses', 'Pesées', 'Sources et références')]
+(out / 'data-maxime.json').write_text(json.dumps({'edition': '2026-12-01-homme-v2', 'days': days, 'shopping': shopping,
                                                   'steps': steps, 'info': info}, ensure_ascii=False))
 print(len(days), 'journées,', sum(len(d['meals']) for d in days), 'repas,',
       sum(len(g['items']) for g in shopping), 'courses,', len(steps), 'étapes')
