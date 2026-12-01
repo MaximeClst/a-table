@@ -122,7 +122,29 @@ steps = [{'title': 'Préparation de la semaine (environ 40 minutes)', 'html': re
          {'title': 'Pour manger moins de volume', 'html': render('**Pour manger moins de volume**' + volume)},
          {'title': 'Échanges possibles à protéines égales', 'html': render(sections['Échanges possibles à protéines égales'])}]
 info = [{'title': t, 'html': render(sections[t])} for t in ('Repas manqué ou décalé', 'Cibles et hypothèses', 'Pesées', 'Sources et références')]
+# Catalogue pour le planificateur du site (dist/planner.js) : l'utilisateur choisit ses aliments dans « Mes courses »,
+# les menus sont recalculés dans le navigateur avec ces valeurs pour 100 g (ml pour le jus).
+ref = json.loads((src / 'donnees/references-homme-v2.json').read_text())
+labels['beurre'] = 'Beurre demi-sel (Guérande)'
+states['beurre'] = 'Paysan Breton, pesé'
+cats = [('Protéines', ['oeuf', 'poulet', 'thon', 'sardines', 'steak', 'jambon_poulet', 'emmental', 'whey']),
+        ('Glucides lents', ['riz', 'pates', 'nouilles', 'pdt', 'pain_mie', 'galette']),
+        ('Glucides rapides', ['banane', 'dattes', 'pompote', 'bonbons', 'miel', 'jus', 'creatine_npl']),
+        ('Légumes', ['haricots', 'tomate', 'concombre', 'legumes']),
+        ('Matières grasses', ['cacahuete', 'huile', 'beurre'])]
+foods = {}
+for cat, keys in cats:
+    for k in keys:
+        r = ref[k]
+        foods[k] = {'name': labels[k], 'cat': cat, 'P': r['P'], 'L': r['L'], 'G': r['G'], 'kcal': r['kcal'],
+                    'state': units[k][3] if k in units else states.get(k, ''),
+                    **({'unit': list(units[k][:3])} if k in units else {})}
+foods['sauce_huitre'] = {'name': labels['sauce_huitre'], 'cat': 'auto', 'P': ref['sauce_huitre']['P'], 'L': ref['sauce_huitre']['L'],
+                         'G': ref['sauce_huitre']['G'], 'kcal': ref['sauce_huitre']['kcal'], 'state': states['sauce_huitre']}
+engine = {'foods': foods, 'categories': [c for c, _ in cats],
+          'targets': {'pd': [27, 15, 22], 'matin': [27, 15, 22], 'midi': [27, 15, 30], 'avant': [27, 10, 45],
+                      'shaker': [27, 1, 67], 'post': [27, 10, 75], 'repas': [31, 11, 48], 'dodo': [31, 16, 7]}}
 (out / 'data-maxime.json').write_text(json.dumps({'edition': '2026-12-01-homme-v2', 'days': days, 'shopping': shopping,
-                                                  'steps': steps, 'info': info}, ensure_ascii=False))
+                                                  'steps': steps, 'info': info, 'engine': engine}, ensure_ascii=False))
 print(len(days), 'journées,', sum(len(d['meals']) for d in days), 'repas,',
       sum(len(g['items']) for g in shopping), 'courses,', len(steps), 'étapes')
