@@ -58,5 +58,18 @@ for c in chunks[1:]:
  steps.append({'title':heading,'html':render(body)})
 notes=(root/'elodie/menus/MENUS-4-JOURS-V13.md').read_text();sections=re.split(r'(?=^## )',notes,flags=re.M)
 info=[{'title':c.split('\n')[0][3:],'html':render(c.split('\n',1)[1])} for c in sections if c.startswith(('## Pesées','## Cibles','## Idées','## Sources'))]
-(out/'data.json').write_text(json.dumps({'edition':'2026-11-30-v13','days':days,'shopping':shopping,'steps':steps,'info':info},ensure_ascii=False))
+# Moteur « Mes aliments de la semaine » : planner-elodie.js recalcule les menus V13 quand un aliment est retiré.
+ref=json.loads((root/'elodie/donnees/references-nutrition-v12.json').read_text())
+cats={'Protéines':['oeuf','blanc_oeuf','poulet','steak','thon','sardines','fromage_blanc','whey'],'Féculents':['riz','pates','pdt','biscotte_seigle','galette'],
+ 'Légumes':['haricots','tomate','concombre'],'Fruits':['pomme','poire','banane','jus'],'Épicerie':['cacahuete','huile']}
+foods={k:{'name':labels[k],'cat':c,**{n:ref[k][n] for n in ('P','L','G','kcal')}} for c,ks in cats.items() for k in ks}
+def prise(m):
+ a=m['apports'];c=m['cibles']
+ return {'name':m['prise'],'q':m['quantites_g_sauf_jus_ml'],'note':m.get('note',''),
+  'target':[round(a['P'],1),c['L'],None if c['G'] is None else round(a['G'],1)]}
+need={'poulet':['poulet'],'oeufs':['oeuf','fromage_blanc'],'sardines':['sardines']}
+edays=[{'name':n,'type':'training' if 'Entraînement' in n else 'rest','prises':[prise(m) for m in d['prises'][1:]],
+ 'breakfasts':[{'id':o['id'],'label':o['libelle'],'requires':need[o['id']],**prise(o['prise'])} for o in d['options_petit_dejeuner']]} for n,d in menus.items()]
+engine={'version':'v13','categories':list(cats),'foods':foods,'days':edays}
+(out/'data.json').write_text(json.dumps({'edition':'2026-11-30-v13','days':days,'shopping':shopping,'steps':steps,'info':info,'engine':engine},ensure_ascii=False))
 print('4 journées,',sum(len(d['breakfasts']) for d in days),'petits déjeuners au choix,',sum(len(d['meals']) for d in days),'repas,',sum(len(g['items']) for g in shopping),'courses,',len(steps),'étapes')
