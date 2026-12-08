@@ -3,7 +3,9 @@
    Règles reprises des menus V2 : cibles par prise (page 13 mise à l'échelle), une seule protéine par repas sauf
    « protéine + œuf », jambon de poulet au petit déjeuner seulement, nouilles sans matière grasse ajoutée,
    grammages arrondis à 5 g (huile au gramme, œufs à l'unité). Répartition des féculents et des protéines équilibrée
-   sur la semaine (la journée de repos compte 4 fois). */
+   sur la semaine (la journée de repos compte 4 fois).
+   Séance le matin ou l'après-midi (choix par journée, « times ») : mêmes cibles par prise, remises dans l'ordre
+   pour que les glucides restent autour de la séance. Le total de la journée ne change pas. */
 (function () {
   const NUT = ['P', 'L', 'G', 'kcal'];
   const SLOW = ['riz', 'pates', 'pdt', 'nouilles'];
@@ -43,7 +45,10 @@
     return Math.round(v / 5) * 5;
   }
 
-  function plan(engine, selected) {
+  const TRAINING = ['CrossFit', 'Calisthénie A', 'Calisthénie B'];
+
+  function plan(engine, selected, times = {}) {
+    const am = d => times[TRAINING[d]] === 'matin';
     const F = engine.foods, T = engine.targets;
     const has = k => selected.has(k);
     const pick = list => list.find(has) || null;
@@ -69,9 +74,9 @@
     // ---- Répartition des déjeuners et dîners sur la semaine -----------------------------------------
     const slots = [
       { day: 3, kind: 'repas', meal: 'Déjeuner', w: 4 }, { day: 3, kind: 'repas', meal: 'Dîner', w: 4 },
-      { day: 0, kind: 'midi', meal: 'Déjeuner', w: 1 }, { day: 0, kind: 'post', meal: 'Dîner après la séance', w: 1 },
-      { day: 1, kind: 'midi', meal: 'Déjeuner', w: 1 }, { day: 1, kind: 'post', meal: 'Dîner après la séance', w: 1 },
-      { day: 2, kind: 'midi', meal: 'Déjeuner', w: 1 }, { day: 2, kind: 'post', meal: 'Dîner après la séance', w: 1 }];
+      { day: 0, kind: 'midi', meal: am(0) ? 'Dîner' : 'Déjeuner', w: 1 }, { day: 0, kind: 'post', meal: am(0) ? 'Déjeuner après la séance' : 'Dîner après la séance', w: 1 },
+      { day: 1, kind: 'midi', meal: am(1) ? 'Dîner' : 'Déjeuner', w: 1 }, { day: 1, kind: 'post', meal: am(1) ? 'Déjeuner après la séance' : 'Dîner après la séance', w: 1 },
+      { day: 2, kind: 'midi', meal: am(2) ? 'Dîner' : 'Déjeuner', w: 1 }, { day: 2, kind: 'post', meal: am(2) ? 'Déjeuner après la séance' : 'Dîner après la séance', w: 1 }];
     let carbs = SLOW.filter(has);
     if (!carbs.length) carbs = ['pain_mie', 'galette'].filter(has);
     if (!carbs.length) warnings.push('Aucun féculent choisi : les repas principaux n’ont pas de glucides lents.');
@@ -95,7 +100,7 @@
     }
     slots.forEach((s, i) => {
       const lean = s.prot === 'poulet' || s.prot === 'thon';
-      s.egg = has('oeuf') && lean && (s.meal === 'Déjeuner' || s.carb === 'riz');
+      s.egg = has('oeuf') && lean && (s.kind === 'midi' || s.meal === 'Déjeuner' || s.carb === 'riz');
       const nouilles = s.carb === 'nouilles';
       s.fat = (nouilles || FATTY.includes(s.prot)) ? null : pickRot(['huile', 'beurre'], i);
       s.veg = nouilles ? (has('legumes') ? 'legumes' : pickRot(VEG, i)) : pickRot(VEG.filter(v => v !== 'legumes').concat(['legumes']), i);
@@ -118,7 +123,7 @@
       if (nouilles) notes.push('Bol de nouilles maison : nouilles sans les sachets, bouillon à la sauce d’huître et aux épices, légumes' + (s.egg ? ', 1 œuf poché ou dur' : '') + '. Sans matière grasse ajoutée.');
       else if (s.prot === 'steak' && s.carb === 'pates') notes.push('Pâtes bolognaise express : steak émietté, sans matière grasse ajoutée.');
       else if (s.prot === 'sardines') notes.push('Sardines égouttées écrasées à la fourchette, sans matière grasse ajoutée.');
-      else if (s.egg && s.carb === 'riz' && s.meal !== 'Déjeuner') notes.push('Riz sauté avec l’œuf brouillé dans la poêle.');
+      else if (s.egg && s.carb === 'riz' && s.kind !== 'midi' && s.meal !== 'Déjeuner') notes.push('Riz sauté avec l’œuf brouillé dans la poêle.');
       else if (s.egg) notes.push('1 œuf dur, au plat ou brouillé, avec la viande ou le poisson.');
       if (s.fat === 'beurre') notes.push('Le beurre fond sur le féculent chaud.');
       if (s.kind === 'post') notes.push('40 à 60 minutes après la séance.');
@@ -136,22 +141,31 @@
         l === 'beurre' ? 'beurre sur les tartines' : l === 'emmental' ? 'emmental' : ''].filter(Boolean).join(', ');
       return prise('Petit déjeuner', T.pd, fixed, free, { note: t ? t.charAt(0).toUpperCase() + t.slice(1) + '.' : '' });
     };
-    const matin = i => {
+    const matin = (i, soir) => {
       const free = {};
       const p = pick(['whey']) || pick(['oeuf', 'poulet', 'thon']); if (p) free[p] = 'P';
       const l = pick(['cacahuete']); if (l) free[l] = 'L';
       const g = pickRot(['banane', 'pompote', 'dattes'], i) || pick(['pain_mie', 'galette', 'bonbons', 'jus']); if (g) free[g] = 'G';
-      return prise('Collation du matin', T.matin, {}, free, { note: p === 'whey' ? 'Shaker de whey à l’eau, à prendre aussi en dessert du déjeuner si besoin.' : '' });
+      return prise(soir ? 'Avant le coucher' : 'Collation du matin', T.matin, {}, free, { note: p !== 'whey' ? '' : soir ? 'Shaker de whey à l’eau, fruit et beurre de cacahuète.' : 'Shaker de whey à l’eau, à prendre aussi en dessert du déjeuner si besoin.' });
     };
-    const avant = i => {
+    const avant = (i, petitDej) => {
       const fixed = {};
       if (has('galette')) fixed.galette = 14; else if (has('pain_mie')) fixed.pain_mie = 25;
       if (has('miel')) fixed.miel = 15;
       const free = {};
-      const p = pick(['poulet', 'thon', 'oeuf']); if (p) free[p] = 'P';
+      const p = pick(petitDej ? ['whey', 'jambon_poulet', 'oeuf', 'poulet', 'thon'] : ['poulet', 'thon', 'oeuf']); if (p) free[p] = 'P';
       const l = pick(['cacahuete', 'beurre']); if (l) free[l] = 'L';
       const g = pickRot(['dattes', 'banane', 'pompote'], i) || pick(['bonbons', 'pain_mie', 'jus']); if (g && !(g in fixed)) free[g] = 'G';
-      return prise('Collation avant la séance', T.avant, fixed, free, { note: '1 h 30 à 2 h avant la séance.' });
+      return prise(petitDej ? 'Petit déjeuner avant la séance' : 'Collation avant la séance', T.avant, fixed, free, { note: '1 h 30 à 2 h avant la séance.'
+        + (petitDej ? ' Séance très tôt : prenez seulement une petite part des glucides 30 à 45 minutes avant, et le reste après.' : '') });
+    };
+    // Séance le matin : le sandwich de l'après-midi reprend la cible du petit déjeuner habituel (27 / 15 / 22).
+    const collSeance = i => {
+      const free = {};
+      const p = pick(['poulet', 'thon', 'oeuf', 'whey']); if (p) free[p] = 'P';
+      const g = pick(['pain_mie', 'galette', 'banane', 'dattes']); if (g) free[g] = 'G';
+      const l = pickRot(['emmental', 'beurre'], i) || pick(['cacahuete']); if (l) free[l] = 'L';
+      return prise('Collation de l’après-midi', T.pd, {}, free, { note: g === 'pain_mie' && p && p !== 'whey' ? 'Sandwich à préparer la veille.' : '' });
     };
     const shaker = () => {
       const fixed = { creatine_npl: has('creatine_npl') ? 45 : 0, pompote: has('pompote') ? 90 : 0 };
@@ -186,17 +200,19 @@
       return prise('Avant le coucher', T.dodo, {}, free, { note: 'Shaker de whey à l’eau et beurre de cacahuète à la cuillère.' });
     };
 
-    const names = ['CrossFit', 'Calisthénie A', 'Calisthénie B', 'Repos'];
-    const descs = ['Séance de CrossFit en fin de journée', 'Séance de calisthénie en fin de journée',
-      'Séance de calisthénie en fin de journée', 'Les 4 jours sans séance de la semaine'];
+    const names = [...TRAINING, 'Repos'];
+    const desc = d => d === 3 ? 'Les 4 jours sans séance de la semaine'
+      : `Séance de ${d ? 'calisthénie' : 'CrossFit'} ${am(d) ? 'le matin' : 'l’après-midi'}`;
     const days = names.map((name, d) => {
       const own = slots.filter(s => s.day === d);
-      const meals = d < 3
+      const meals = d < 3 && am(d)
+        ? [avant(d, true), shaker(), mainMeal(own[1]), collSeance(d), mainMeal(own[0]), matin(d, true)]
+        : d < 3
         ? [pdEnt(d), matin(d), mainMeal(own[0]), avant(d), shaker(), mainMeal(own[1])]
         : [pdRepos(), mainMeal(own[0]), collRepos(own[0].prot), mainMeal(own[1]), dodo()];
       const total = { P: 0, L: 0, G: 0, kcal: 0 };
       meals.forEach(m => NUT.forEach(n => total[n] += m.macros[n]));
-      return { name, type: d < 3 ? 'training' : 'rest', desc: descs[d], meals, breakfasts: [], total };
+      return { name, type: d < 3 ? 'training' : 'rest', desc: desc(d), meals, breakfasts: [], total };
     });
 
     const needs = {};

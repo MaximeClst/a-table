@@ -7,6 +7,7 @@ Carnet web statique (HTML, CSS, JavaScript natifs) pour consulter un programme a
   - `dist/data.json` : Elodie, programme « À table », généré par `prepare_data.py` ;
   - `dist/data-maxime.json` : Maxime, recomposition, généré par `prepare_data_maxime.py` (sources dans `maxime/`).
 - **Menus de Maxime calculés selon ses aliments** : `dist/planner.js` recalcule les 4 journées types dans le navigateur à partir des aliments cochés dans « Mes courses » (catalogue et cibles dans `data-maxime.json`, clé `engine`), avec une répartition des féculents et des protéines équilibrée sur la semaine.
+- **Séance le matin ou l'après-midi (Maxime)** : choix par journée de séance dans « Mes menus », mémorisé sur l'appareil ; `planner.js` réordonne les prises autour de la séance, à cibles du jour égales.
 - **Application installable (PWA)** : `dist/manifest.webmanifest`, `dist/sw.js` (hors connexion, réseau d'abord) et `dist/icons/`.
 - `dist/downloads/` : PDF A4 imprimables
 

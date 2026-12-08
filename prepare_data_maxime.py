@@ -122,6 +122,18 @@ steps = [{'title': 'Préparation de la semaine (environ 40 minutes)', 'html': re
          {'title': 'Pour manger moins de volume', 'html': render('**Pour manger moins de volume**' + volume)},
          {'title': 'Échanges possibles à protéines égales', 'html': render(sections['Échanges possibles à protéines égales'])}]
 info = [{'title': t, 'html': render(sections[t])} for t in ('Repas manqué ou décalé', 'Cibles et hypothèses', 'Pesées', 'Sources et références')]
+info.insert(0, {'title': 'Séance le matin ou l’après-midi', 'html': render('''
+Le choix se fait pour chaque journée de séance. Les cibles de la journée restent les mêmes : seul l’ordre des prises change, pour garder les glucides autour de la séance (P / L / G en grammes).
+
+| Séance le matin | Cible | Séance l’après-midi | Cible |
+| --- | --- | --- | --- |
+| Petit déjeuner avant la séance | 27 / 10 / 45 | Petit déjeuner | 27 / 15 / 22 |
+| Boisson et shaker de la séance | 27 / 1 / 67 | Collation du matin | 27 / 15 / 22 |
+| Déjeuner après la séance | 27 / 10 / 75 | Déjeuner | 27 / 15 / 30 |
+| Collation de l’après-midi | 27 / 15 / 22 | Collation avant la séance | 27 / 10 / 45 |
+| Dîner | 27 / 15 / 30 | Boisson et shaker de la séance | 27 / 1 / 67 |
+| Avant le coucher | 27 / 15 / 22 | Dîner après la séance | 27 / 10 / 75 |
+''')})
 # Catalogue pour le planificateur du site (dist/planner.js) : l'utilisateur choisit ses aliments dans « Mes courses »,
 # les menus sont recalculés dans le navigateur avec ces valeurs pour 100 g (ml pour le jus).
 ref = json.loads((src / 'donnees/references-homme-v2.json').read_text())
