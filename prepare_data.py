@@ -63,13 +63,6 @@ ref=json.loads((root/'elodie/donnees/references-nutrition-v12.json').read_text()
 cats={'Protéines':['oeuf','blanc_oeuf','poulet','steak','thon','sardines','fromage_blanc','whey'],'Féculents':['riz','pates','pdt','biscotte_seigle','galette'],
  'Légumes':['haricots','tomate','concombre'],'Fruits':['pomme','poire','banane','jus'],'Épicerie':['cacahuete','huile']}
 foods={k:{'name':labels[k],'cat':c,**{n:ref[k][n] for n in ('P','L','G','kcal')}} for c,ks in cats.items() for k in ks}
-# 9 décembre 2026 : fruits de La Réunion (Ciqual 2025, en rotation avec pomme, poire et banane) et nouilles en option
-ciq=json.loads((root/'nutrition/ciqual.json').read_text())['aliments']
-for k,(code,name) in {'mangue': ('13200', 'Mangue'), 'ananas': ('13201', 'Ananas Victoria'), 'letchi': ('13023', 'Letchis'), 'papaye': ('13202', 'Papaye'), 'mandarine': ('13024', 'Mandarine')}.items():
- foods[k]={'name':name,'cat':'Fruits de La Réunion','nouveau':True,**{n:ciq[code][n] for n in ('P','L','G','kcal')}}
-nw=json.loads((root/'maxime/donnees/references-homme-v2.json').read_text())['nouilles']
-foods['nouilles']={'name':'Nouilles instantanées (1 paquet)','cat':'Féculents','nouveau':True,'off':True,**{n:nw[n] for n in ('P','L','G','kcal')}}
-cats['Fruits de La Réunion']=[]
 def prise(m):
  a=m['apports'];c=m['cibles']
  return {'name':m['prise'],'q':m['quantites_g_sauf_jus_ml'],'note':m.get('note',''),
