@@ -12,7 +12,10 @@
   const MEATS = ['poulet', 'thon', 'steak', 'sardines'];
   const FATTY = ['steak', 'sardines'];
   const VEG = ['haricots', 'tomate', 'concombre', 'legumes'];
-  const CAPS = { nouilles: 55, pdt: 300 }; // grammes par repas (nouilles : lipides ; pommes de terre : volume)
+  const CAPS = { pdt: 300 }; // grammes par repas (pommes de terre : volume)
+  const PAQUET = 60; // nouilles : toujours 1 paquet entier (Wai Wai, 60 g sec)
+  const FRUITS = ['banane', 'mangue', 'ananas', 'letchi', 'mandarine', 'pompote', 'dattes']; // collations
+  const FRUITS_SEANCE = ['dattes', 'mangue', 'banane', 'letchi', 'pompote']; // digestes, avant la séance
 
   function apports(F, q) {
     const t = { P: 0, L: 0, G: 0, kcal: 0 };
@@ -100,7 +103,7 @@
     }
     slots.forEach((s, i) => {
       const lean = s.prot === 'poulet' || s.prot === 'thon';
-      s.egg = has('oeuf') && lean && (s.kind === 'midi' || s.meal === 'Déjeuner' || s.carb === 'riz');
+      s.egg = has('oeuf') && lean && s.carb !== 'nouilles' && (s.kind === 'midi' || s.meal === 'Déjeuner' || s.carb === 'riz');
       const nouilles = s.carb === 'nouilles';
       s.fat = (nouilles || FATTY.includes(s.prot)) ? null : pickRot(['huile', 'beurre'], i);
       s.veg = nouilles ? (has('legumes') ? 'legumes' : pickRot(VEG, i)) : pickRot(VEG.filter(v => v !== 'legumes').concat(['legumes']), i);
@@ -112,15 +115,16 @@
       const nouilles = s.carb === 'nouilles';
       const fixed = {};
       if (s.veg) fixed[s.veg] = nouilles ? 150 : 100;
-      if (nouilles) fixed.sauce_huitre = 10;
+      if (nouilles) { fixed.sauce_huitre = 10; fixed.nouilles = PAQUET; }
       if (s.egg) fixed.oeuf = 50;
       const free = {};
       if (s.prot) free[s.prot] = 'P';
-      if (s.carb) free[s.carb] = 'G';
+      if (s.carb && !nouilles) free[s.carb] = 'G';
+      else if (nouilles && T[s.kind][2] >= 45 && s.alt) free[s.alt] = 'G'; // complément si la cible dépasse le paquet
       if (s.fat) free[s.fat] = 'L';
       const caps = s.carb in CAPS ? [[s.carb, CAPS[s.carb], s.alt]] : [];
       const notes = [];
-      if (nouilles) notes.push('Bol de nouilles maison : nouilles sans les sachets, bouillon à la sauce d’huître et aux épices, légumes' + (s.egg ? ', 1 œuf poché ou dur' : '') + '. Sans matière grasse ajoutée.');
+      if (nouilles) notes.push('Bol de nouilles maison : 1 paquet de 60 g, bouillon à la sauce d’huître et aux épices, légumes' + (s.egg ? ', 1 œuf poché ou dur' : '') + '. Sans matière grasse ajoutée.');
       else if (s.prot === 'steak' && s.carb === 'pates') notes.push('Pâtes bolognaise express : steak émietté, sans matière grasse ajoutée.');
       else if (s.prot === 'sardines') notes.push('Sardines égouttées écrasées à la fourchette, sans matière grasse ajoutée.');
       else if (s.egg && s.carb === 'riz' && s.kind !== 'midi' && s.meal !== 'Déjeuner') notes.push('Riz sauté avec l’œuf brouillé dans la poêle.');
@@ -145,7 +149,7 @@
       const free = {};
       const p = pick(['whey']) || pick(['oeuf', 'poulet', 'thon']); if (p) free[p] = 'P';
       const l = pick(['cacahuete']); if (l) free[l] = 'L';
-      const g = pickRot(['banane', 'pompote', 'dattes'], i) || pick(['pain_mie', 'galette', 'bonbons', 'jus']); if (g) free[g] = 'G';
+      const g = pickRot(FRUITS, i + (soir ? 1 : 0)) || pick(['pain_mie', 'galette', 'bonbons', 'jus']); if (g) free[g] = 'G';
       return prise(soir ? 'Avant le coucher' : 'Collation du matin', T.matin, {}, free, { note: p !== 'whey' ? '' : soir ? 'Shaker de whey à l’eau, fruit et beurre de cacahuète.' : 'Shaker de whey à l’eau, à prendre aussi en dessert du déjeuner si besoin.' });
     };
     const avant = (i, petitDej) => {
@@ -155,7 +159,7 @@
       const free = {};
       const p = pick(petitDej ? ['whey', 'jambon_poulet', 'oeuf', 'poulet', 'thon'] : ['poulet', 'thon', 'oeuf']); if (p) free[p] = 'P';
       const l = pick(['cacahuete', 'beurre']); if (l) free[l] = 'L';
-      const g = pickRot(['dattes', 'banane', 'pompote'], i) || pick(['bonbons', 'pain_mie', 'jus']); if (g && !(g in fixed)) free[g] = 'G';
+      const g = pickRot(FRUITS_SEANCE, i) || pick(['bonbons', 'pain_mie', 'jus']); if (g && !(g in fixed)) free[g] = 'G';
       return prise(petitDej ? 'Petit déjeuner avant la séance' : 'Collation avant la séance', T.avant, fixed, free, { note: '1 h 30 à 2 h avant la séance.'
         + (petitDej ? ' Séance très tôt : prenez seulement une petite part des glucides 30 à 45 minutes avant, et le reste après.' : '') });
     };
@@ -179,7 +183,7 @@
     const pdRepos = () => {
       const fixed = { oeuf: has('oeuf') ? 100 : 0, jambon_poulet: has('jambon_poulet') ? 30 : 0, pain_mie: has('pain_mie') ? 75 : 0 };
       const free = {};
-      const g = pick(['banane', 'dattes', 'pompote']) || (!fixed.pain_mie ? pick(['galette']) : null); if (g) free[g] = 'G';
+      const g = pick(['mangue', 'banane', 'ananas', 'dattes', 'pompote']) || (!fixed.pain_mie ? pick(['galette']) : null); if (g) free[g] = 'G';
       if (!fixed.oeuf && !fixed.jambon_poulet) { const p = pick(['poulet', 'thon', 'whey']); if (p) free[p] = 'P'; }
       return prise('Petit déjeuner', T.repas, fixed, free, { note: 'Œufs au plat ou brouillés, tartines' + (fixed.jambon_poulet ? ' et 1 tranche de jambon de poulet' : '') + '.' });
     };
@@ -190,7 +194,7 @@
       const free = {};
       const p = pick(['poulet', 'thon', 'oeuf'].sort((a, b) => (a === lunchProt) - (b === lunchProt))); if (p) free[p] = 'P';
       const l = pick(['emmental', 'cacahuete', 'beurre']); if (l) free[l] = 'L';
-      const g = pick(['banane', 'dattes', 'bonbons']); if (g) free[g] = 'G';
+      const g = pick(['ananas', 'papaye', 'mandarine', 'banane', 'dattes', 'bonbons']); if (g) free[g] = 'G';
       return prise('Collation de l’après-midi', T.repas, fixed, free, { note: fixed.pain_mie ? 'Sandwich' + (p ? ' ' + F[p].name.toLowerCase() : '') + (l === 'emmental' ? ' et emmental' : '') + ', à préparer la veille.' : '' });
     };
     const dodo = () => {
@@ -232,7 +236,9 @@
   const BUY = {
     poulet: v => `≈ ${up50(v * 1.6)} g crus ; peser après cuisson`, steak: v => `≈ ${up50(v * 1.6)} g crus`,
     riz: v => `≈ ${up50(v / 2.6)} g secs`, pates: v => `≈ ${up50(v / 2.3)} g sèches`, pdt: v => `≈ ${up50(v * 1.15)} g crues, épluchées et cuites à l’eau`,
-    nouilles: v => `≈ ${Math.ceil(v / 70)} blocs ; sachets non utilisés`, thon: v => `≈ ${Math.ceil(v / 100)} petites boîtes égouttées`,
+    nouilles: v => `${Math.round(v / 60)} paquet(s) de 60 g`,
+    mangue: v => `≈ ${Math.ceil(v / 230)} mangue(s)`, ananas: v => `≈ ${Math.ceil(v / 350)} ananas Victoria`,
+    letchi: v => `≈ ${up50(v * 1.7)} g avec la peau`, papaye: v => `≈ ${up50(v * 1.5)} g entière`, mandarine: v => `≈ ${Math.ceil(v / 70)} mandarines`, thon: v => `≈ ${Math.ceil(v / 100)} petites boîtes égouttées`,
     sardines: v => `≈ ${Math.ceil(v / 90)} boîte(s)`, oeuf: v => `${Math.ceil(v / 50 / 12)} boîte(s) de 12`,
     whey: v => `≈ ${Math.round(v / 43)} doses de 43 g`, creatine_npl: v => `${Math.round(v / 45)} doses de 45 g`,
     banane: v => `≈ ${Math.ceil(v / 110)} bananes`, legumes: () => 'Frais ou surgelés', jus: v => v <= 1000 ? '1 litre' : `${Math.ceil(v / 1000)} litres`
@@ -243,7 +249,7 @@
     groups.push({ title: 'Épicerie', items: [] });
     Object.entries(needs).sort((a, b) => Object.keys(F).indexOf(a[0]) - Object.keys(F).indexOf(b[0])).forEach(([k, v]) => {
       const g = groups.find(x => x.title === F[k].cat) || groups[groups.length - 1];
-      const state = { poulet: ' cuits', steak: ' cuits', riz: ' cuits', pates: ' cuites', pdt: ' cuites', nouilles: ' secs', thon: ' égouttés', sardines: ' égouttées' }[k] || '';
+      const state = { poulet: ' cuits', steak: ' cuits', riz: ' cuits', pates: ' cuites', pdt: ' cuites', thon: ' égouttés', sardines: ' égouttées' }[k] || '';
       g.items.push({ id: 'f-' + k, key: k, name: F[k].name, quantity: amount(F, k, v) + state, note: BUY[k] ? BUY[k](v) : '' });
     });
     return groups.filter(g => g.items.length);

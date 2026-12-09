@@ -138,10 +138,25 @@ Le choix se fait pour chaque journée de séance. Les cibles de la journée rest
 # les menus sont recalculés dans le navigateur avec ces valeurs pour 100 g (ml pour le jus).
 ref = json.loads((src / 'donnees/references-homme-v2.json').read_text())
 labels['beurre'] = 'Beurre demi-sel (Guérande)'
+labels['mangue'] = 'Mangue'
+states['mangue'] = 'sans peau ni noyau · de nov. à févr.'
+labels['ananas'] = 'Ananas Victoria'
+states['ananas'] = 'sans peau ni cœur · toute l’année'
+labels['letchi'] = 'Letchis'
+states['letchi'] = 'sans peau ni noyau · de mi-nov. à janv.'
+labels['papaye'] = 'Papaye'
+states['papaye'] = 'sans peau ni pépins · toute l’année, petites parts'
+labels['mandarine'] = 'Mandarine'
+states['mandarine'] = 'sans peau · de mai à sept.'
+labels['nouilles'] = 'Nouilles instantanées Wai Wai'
+units['nouilles'] = (60, 'paquet', 'paquets', 'bloc sec, 1 paquet de 60 g')
+
 states['beurre'] = 'Paysan Breton, pesé'
+FR = ['mangue', 'ananas', 'letchi', 'papaye', 'mandarine']
 cats = [('Protéines', ['oeuf', 'poulet', 'thon', 'sardines', 'steak', 'jambon_poulet', 'emmental', 'whey']),
         ('Glucides lents', ['riz', 'pates', 'nouilles', 'pdt', 'pain_mie', 'galette']),
         ('Glucides rapides', ['banane', 'dattes', 'pompote', 'bonbons', 'miel', 'jus', 'creatine_npl']),
+        ('Fruits de La Réunion', ['mangue', 'ananas', 'letchi', 'papaye', 'mandarine']),
         ('Légumes', ['haricots', 'tomate', 'concombre', 'legumes']),
         ('Matières grasses', ['cacahuete', 'huile', 'beurre'])]
 foods = {}
@@ -150,7 +165,7 @@ for cat, keys in cats:
         r = ref[k]
         foods[k] = {'name': labels[k], 'cat': cat, 'P': r['P'], 'L': r['L'], 'G': r['G'], 'kcal': r['kcal'],
                     'state': units[k][3] if k in units else states.get(k, ''),
-                    **({'unit': list(units[k][:3])} if k in units else {})}
+                    **({'unit': list(units[k][:3])} if k in units else {}), **({'nouveau': True} if k in FR else {})}
 foods['sauce_huitre'] = {'name': labels['sauce_huitre'], 'cat': 'auto', 'P': ref['sauce_huitre']['P'], 'L': ref['sauce_huitre']['L'],
                          'G': ref['sauce_huitre']['G'], 'kcal': ref['sauce_huitre']['kcal'], 'state': states['sauce_huitre']}
 engine = {'foods': foods, 'categories': [c for c, _ in cats],

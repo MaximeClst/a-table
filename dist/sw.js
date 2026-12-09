@@ -1,7 +1,7 @@
 // À table : fonctionnement hors connexion. Réseau d'abord, cache en secours.
-const CACHE = 'atable-20261208-m1';
-const SHELL = ['/', '/style.css?v=20261208-m1', '/app.js?v=20261208-m1', '/planner.js?v=20261208-m1', '/planner-elodie.js?v=20261208-m1', '/data.json?v=20261208-m1',
-  '/data-maxime.json?v=20261208-m1', '/manifest.webmanifest', '/icon.svg', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
+const CACHE = 'atable-20261209-f1';
+const SHELL = ['/', '/style.css?v=20261209-f1', '/app.js?v=20261209-f1', '/planner.js?v=20261209-f1', '/planner-elodie.js?v=20261209-f1', '/data.json?v=20261209-f1',
+  '/data-maxime.json?v=20261209-f1', '/manifest.webmanifest', '/icon.svg', '/icons/icon-192.png', '/icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });

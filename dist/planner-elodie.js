@@ -10,7 +10,10 @@
   const MEATS = ['poulet', 'thon', 'steak', 'sardines'];
   const CARBS = ['riz', 'pates', 'pdt'];
   const BREADS = ['biscotte_seigle', 'galette'];
-  const FRUITS = ['pomme', 'poire', 'banane'];
+  const FRUITS = ['pomme', 'poire', 'banane', 'mangue', 'ananas', 'letchi', 'papaye', 'mandarine'];
+  const LOCAL = FRUITS.slice(3);
+  const PETITS = ['papaye', 'mandarine']; // trop volumineux au-delà de 15 g de glucides
+  const NOUILLES_JOURS = ['Entraînement 2', 'Repos 2']; // 1 paquet de 60 g au dîner : un jour actif, un jour de repos
   const VEG = ['haricots', 'tomate', 'concombre'];
   const PIECE = { oeuf: 50, blanc_oeuf: 33, biscotte_seigle: 10, galette: 7 };
   const isMain = n => n === 'Déjeuner' || n === 'Dîner';
@@ -63,7 +66,10 @@
         return (c1 && !(c1 === 'pdt' && pen(c1)) ? c1 : c2 || c1) || pickLeast(BREADS, inMeal);
       }
       if (BREADS.includes(k)) return pickLeast(BREADS, inMeal);
-      if (FRUITS.includes(k)) return pickLeast(FRUITS, inMeal) || pickLeast(BREADS, inMeal);
+      if (FRUITS.includes(k)) {
+        const big = q[k] * F[k].G / 100 > 15;
+        return pickLeast(FRUITS, inMeal.concat(big ? PETITS : [])) || pickLeast(BREADS, inMeal);
+      }
       if (VEG.includes(k)) return pickLeast(VEG, inMeal);
       const chain = {
         whey: ['fromage_blanc', 'blanc_oeuf'], fromage_blanc: ['blanc_oeuf', 'whey', 'poulet', 'thon'],
@@ -72,17 +78,42 @@
       return chain.find(c => has(c) && !(c in q)) || null;
     }
 
+    // Fruits locaux cochés : les fruits des menus V13 tournent avec eux (mêmes cibles).
+    const rotate = LOCAL.some(has);
+    const keep = k => has(k) && !(rotate && FRUITS.includes(k));
+
+    function noodles(prise) {
+      const T = prise.target, q = {};
+      const meat = MEATS.find(m => m in prise.q && has(m)), carb = CARBS.find(k => k in prise.q);
+      if (!meat) return null;
+      for (const [k, v] of Object.entries(prise.q)) if (!CARBS.includes(k) && k !== 'huile' && has(k)) q[k] = v;
+      q.nouilles = 60;
+      const free = { [meat]: 'P' };
+      const top = carb && has(carb) ? carb : null;
+      if (top) free[top] = 'G';
+      solve(F, q, free, { P: T[0], L: 0, G: T[2] ?? 0 });
+      const r = {};
+      for (const k in q) { const v = k in free ? round(k, q[k]) : q[k]; if (v > 0) r[k] = v; }
+      Object.keys(r).forEach(count);
+      const m = apports(F, r), dl = m.L - T[1], dg = m.G - (T[2] ?? 0);
+      const ecart = [dl > 1 ? `${fr(dl)} g de lipides` : '', dg > 3 ? `${fr(dg)} g de glucides` : ''].filter(Boolean).join(' et ');
+      return { name: prise.name, q: r, macros: m, target: T, changed: true,
+        note: `1 paquet de nouilles instantanées (60 g, pesé sec), sans huile ajoutée${r[top] ? ', complété par un peu de ' + F[top].name.toLowerCase() : ''}.`
+          + (ecart ? ` Le paquet apporte ${ecart} de plus que la cible de ce repas : à garder pour 2 repas sur 4 jours.` : '') };
+    }
+
     function adapt(prise, dayName, dayMain) {
+      if (has('nouilles') && prise.name === 'Dîner' && NOUILLES_JOURS.includes(dayName)) { const n = noodles(prise); if (n) return n; }
       const q0 = prise.q;
       const T = { P: prise.target[0], L: prise.target[1], G: prise.target[2] };
       const main = isMain(prise.name);
-      if (Object.keys(q0).every(has)) {
+      if (Object.keys(q0).every(keep)) {
         Object.keys(q0).forEach(count);
         return { name: prise.name, q: { ...q0 }, macros: apports(F, q0), note: prise.note || '', target: prise.target, changed: false };
       }
       const q = {}, subs = [], dropped = [];
       for (const [k, v] of Object.entries(q0)) {
-        if (has(k)) { q[k] = v; continue; }
+        if (keep(k)) { q[k] = v; continue; }
         const r = replacement(k, prise, { ...q0, ...q }, dayMain);
         if (!r || r in q) { dropped.push(k); continue; }
         // portion de départ : pièce pour pièce, 100 g de légumes ; les leviers seront recalculés
@@ -124,7 +155,7 @@
       if (T.G != null && Math.abs(m.G - T.G) > 6) warn(`${where} : ${fr(m.G)} g de glucides pour ${fr(T.G)} g visés.`);
       const name = k => F[k].name.charAt(0).toLowerCase() + F[k].name.slice(1);
       const parts = subs.map(([a, b]) => `${name(b)} au lieu de ${name(a)}`).concat(dropped.map(a => `sans ${name(a)}`));
-      let note = 'Adapté à vos aliments : ' + parts.join(' ; ') + '.';
+      let note = (subs.every(([a, b]) => FRUITS.includes(a) && FRUITS.includes(b)) && !dropped.length ? 'Fruit en rotation : ' : 'Adapté à vos aliments : ') + parts.join(' ; ') + '.';
       if (meat === 'steak' && main) note += ' Steak sans matière grasse ajoutée.';
       if (r.oeuf && r.fromage_blanc && prise.name === 'Collation de l’après-midi') note += ' Flan œuf et fromage blanc comme d’habitude.';
       return { name: prise.name, q: r, macros: m, note, target: prise.target, changed: true };
@@ -171,6 +202,8 @@
       } else if (k === 'jus') unit = 'ml';
       else if (['poulet', 'steak', 'riz', 'pates'].includes(k)) state = 'pesé cuit';
       else if (k === 'pdt') state = 'épluchées, cuites à l’eau';
+      else if (k === 'nouilles') state = 'pesées sèches, 1 paquet';
+      else if (LOCAL.includes(k)) state = 'sans peau ni noyau';
       else if (['thon', 'sardines', 'haricots'].includes(k)) state = 'égoutté';
       return { key: k, name: F[k].name, amount: fr(v) + (unit ? ' ' + unit : ''), state };
     });
@@ -200,9 +233,13 @@
     banane: v => [`${fr(v)} g de chair`, `Environ ${Math.max(1, Math.ceil(v / 120))} banane(s) avec la peau`],
     cacahuete: v => [`${fr(v)} g`, `Au moins ${r50(v)} g disponibles`],
     huile: v => [`${fr(v)} g`, `${fr(v)} g disponibles ; ce total inclut toutes les prises`],
+    nouilles: v => [`${Math.round(v / 60)} paquet(s) de 60 g`, 'Nouilles instantanées, pesées sèches'],
+    mangue: v => [`${fr(v)} g de chair`, `Environ ${Math.ceil(v / 230)} mangue(s)`], ananas: v => [`${fr(v)} g de chair`, `Environ ${Math.ceil(v / 350)} ananas Victoria`],
+    letchi: v => [`${fr(v)} g de chair`, `Environ ${r50(v * 1.7)} g avec la peau`], papaye: v => [`${fr(v)} g de chair`, `Environ ${r50(v * 1.5)} g entière`],
+    mandarine: v => [`${fr(v)} g de quartiers`, `Environ ${Math.ceil(v / 70)} mandarines`],
     jus: v => [`${fr(v)} ml`, v <= 1000 ? 'Un contenant de 1 litre' : `${Math.ceil(v / 1000)} litres`]
   };
-  const GROUP = { 'Protéines': 'Protéines et produits frais', 'Féculents': 'Féculents', 'Légumes': 'Légumes et fruits', 'Fruits': 'Légumes et fruits', 'Épicerie': 'Épicerie et boisson' };
+  const GROUP = { 'Protéines': 'Protéines et produits frais', 'Féculents': 'Féculents', 'Légumes': 'Légumes et fruits', 'Fruits': 'Légumes et fruits', 'Fruits de La Réunion': 'Légumes et fruits', 'Épicerie': 'Épicerie et boisson' };
 
   function shopping(engine, needs) {
     const F = engine.foods, groups = [];
