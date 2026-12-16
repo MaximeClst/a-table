@@ -17,6 +17,10 @@
   const CAPS = { pdt: 300 }; // grammes par repas (pommes de terre : volume)
   const PAQUET = 60; // nouilles : toujours 1 paquet entier (Wai Wai, 60 g sec)
   const FRUITS = ['banane', 'mangue', 'ananas', 'letchi', 'mandarine', 'pompote', 'dattes']; // collations
+  const AUTRES = ['pomme', 'poire', 'orange', 'kiwi', 'raisin', 'fraise', 'peche', 'pasteque']; // ajoutés par l'utilisateur : servis en priorité
+  const FRUITS_AVANT = ['dattes', 'mangue', 'banane', 'letchi', 'pompote', 'ananas', 'raisin']; // au choix avant la séance (petit volume)
+  const WHEY_MAX = 2; // prises par jour
+  const SCOOP = 22.5; // créatine NPL : 2 scoops par jour de séance, un le matin et un avant la séance
   const FRUITS_SEANCE = ['dattes', 'mangue', 'banane', 'letchi', 'pompote']; // digestes, avant la séance
 
   function apports(F, q) {
@@ -59,6 +63,18 @@
     const pick = list => list.find(has) || null;
     const pickRot = (list, i) => { const l = list.filter(has); return l.length ? l[i % l.length] : null; };
     const warnings = [];
+    let wheyLeft = WHEY_MAX; // remis à zéro chaque jour
+    const takeWhey = () => (has('whey') && wheyLeft > 0 ? (wheyLeft--, 'whey') : null);
+    const scoop = has('creatine_npl') ? SCOOP : 0, scoopG = scoop * F.creatine_npl.G / 100;
+    const plusG = (t, g) => [t[0], t[1], t[2] + g]; // les glucides du scoop du matin sont retirés de la boisson de séance
+    const extra = AUTRES.filter(has);
+    const chosenFruit = (key, list, auto) => { const w = (picks[key] || {}).fruit; return list.includes(w) ? w : auto; };
+    function withFruit(m, key, list, auto, fruit) {
+      if (!list.length) return m;
+      m.pick = { key, picked: fruit !== auto, auto: { fruit: auto }, fruit, fruits: list };
+      m.alerts = m.pick.picked ? ecarts(m) : [];
+      return m;
+    }
 
     function prise(name, target, fixed, free, opts = {}) {
       fixed = Object.fromEntries(Object.entries(fixed).filter(([k, v]) => k && k !== 'null' && v > 0));
@@ -166,55 +182,60 @@
 
     // ---- Autres prises ------------------------------------------------------------------------------
     const pdEnt = i => {
-      const fixed = { oeuf: has('oeuf') ? 100 : 0, jambon_poulet: has('jambon_poulet') ? 30 : 0 };
+      const fixed = { oeuf: has('oeuf') ? 100 : 0, jambon_poulet: has('jambon_poulet') ? 30 : 0, creatine_npl: scoop };
       const free = {};
       const g = pick(['pain_mie', 'galette', 'banane', 'dattes']); if (g) free[g] = 'G';
       const l = pickRot(['emmental', 'beurre'], i) || pick(['cacahuete']); if (l) free[l] = 'L';
-      if (!fixed.oeuf && !fixed.jambon_poulet) { const p = pick(['poulet', 'thon', 'whey']); if (p) free[p] = 'P'; }
+      if (!fixed.oeuf && !fixed.jambon_poulet) { const p = pick(['poulet', 'thon']) || takeWhey(); if (p) free[p] = 'P'; }
       const t = [fixed.oeuf ? '2 œufs au plat ou brouillés' : '', g === 'pain_mie' ? 'tartines' : '', fixed.jambon_poulet ? '1 tranche de jambon de poulet' : '',
         l === 'beurre' ? 'beurre sur les tartines' : l === 'emmental' ? 'emmental' : ''].filter(Boolean).join(', ');
-      return prise('Petit déjeuner', T.pd, fixed, free, { note: t ? t.charAt(0).toUpperCase() + t.slice(1) + '.' : '' });
+      return prise('Petit déjeuner', plusG(T.pd, scoopG), fixed, free, { note: (t ? t.charAt(0).toUpperCase() + t.slice(1) + '.' : '') + (scoop ? ' Créatine : 1er scoop de la journée.' : '') });
     };
     const matin = (i, soir) => {
-      const free = {};
-      const p = pick(['whey']) || pick(['oeuf', 'poulet', 'thon']); if (p) free[p] = 'P';
+      const free = {}, key = `${TRAINING[i]}|collation`, list = extra.concat(FRUITS.filter(has), ['papaye'].filter(has));
+      const p = takeWhey() || pick(['oeuf', 'poulet', 'thon']); if (p) free[p] = 'P';
       const l = pick(['cacahuete']); if (l) free[l] = 'L';
-      const g = pickRot(FRUITS, i + (soir ? 1 : 0)) || pick(['pain_mie', 'galette', 'bonbons', 'jus']); if (g) free[g] = 'G';
-      return prise(soir ? 'Avant le coucher' : 'Collation du matin', T.matin, {}, free, { note: p !== 'whey' ? '' : soir ? 'Shaker de whey à l’eau, fruit et beurre de cacahuète.' : 'Shaker de whey à l’eau, à prendre aussi en dessert du déjeuner si besoin.' });
+      const auto = (extra.length ? list[i % list.length] : pickRot(FRUITS, i + (soir ? 1 : 0))) || pick(['papaye', 'pain_mie', 'galette', 'bonbons', 'jus']);
+      const g = chosenFruit(key, list, auto); if (g) free[g] = 'G';
+      return withFruit(prise(soir ? 'Avant le coucher' : 'Collation du matin', T.matin, {}, free, { note: p !== 'whey' ? '' : soir ? 'Shaker de whey à l’eau, fruit et beurre de cacahuète.' : 'Shaker de whey à l’eau, à prendre aussi en dessert du déjeuner si besoin.' }), key, list, auto, g);
     };
     const avant = (i, petitDej) => {
       const fixed = {};
       if (has('galette')) fixed.galette = 14; else if (has('pain_mie')) fixed.pain_mie = 25;
       if (has('miel')) fixed.miel = 15;
-      const free = {};
-      const p = pick(petitDej ? ['whey', 'jambon_poulet', 'oeuf', 'poulet', 'thon'] : ['poulet', 'thon', 'oeuf']); if (p) free[p] = 'P';
+      const free = {}, key = `${TRAINING[i]}|avant`, list = FRUITS_AVANT.filter(has);
+      const p = petitDej ? pick(['jambon_poulet', 'poulet', 'thon', 'oeuf']) || takeWhey() : pick(['poulet', 'thon', 'oeuf']); if (p) free[p] = 'P';
+      if (petitDej) { fixed.creatine_npl = scoop; if (has('oeuf') && p !== 'oeuf') fixed.oeuf = 100; }
       const l = pick(['cacahuete', 'beurre']); if (l) free[l] = 'L';
-      const g = pickRot(FRUITS_SEANCE, i) || pick(['bonbons', 'pain_mie', 'jus']); if (g && !(g in fixed)) free[g] = 'G';
-      return prise(petitDej ? 'Petit déjeuner avant la séance' : 'Collation avant la séance', T.avant, fixed, free, { note: '1 h 30 à 2 h avant la séance.'
-        + (petitDej ? ' Séance très tôt : prenez seulement une petite part des glucides 30 à 45 minutes avant, et le reste après.' : '') });
+      const auto = pickRot(FRUITS_SEANCE, i) || pick(['ananas', 'raisin', 'bonbons', 'pain_mie', 'jus']);
+      const g = chosenFruit(key, list, auto); if (g && !(g in fixed)) free[g] = 'G';
+      return withFruit(prise(petitDej ? 'Petit déjeuner avant la séance' : 'Collation avant la séance', petitDej ? plusG(T.avant, scoopG) : T.avant, fixed, free, { note: '1 h 30 à 2 h avant la séance.' + (petitDej && scoop ? ' Créatine : 1er scoop de la journée.' : '')
+        + (petitDej ? ' Séance très tôt : prenez seulement une petite part des glucides 30 à 45 minutes avant, et le reste après.' : '') }), key, list, auto, g);
     };
     // Séance le matin : le sandwich de l'après-midi reprend la cible du petit déjeuner habituel (27 / 15 / 22).
     const collSeance = i => {
-      const free = {};
-      const p = pick(['poulet', 'thon', 'oeuf', 'whey']); if (p) free[p] = 'P';
-      const g = pick(['pain_mie', 'galette', 'banane', 'dattes']); if (g) free[g] = 'G';
+      const free = {}, fixed = {}, key = `${TRAINING[i]}|gouter`, list = extra.concat(FRUITS.filter(has), ['papaye'].filter(has));
+      const p = pick(['poulet', 'thon', 'oeuf']) || takeWhey(); if (p) free[p] = 'P';
+      const fruit = chosenFruit(key, list, null);
+      const g = pick(['pain_mie', 'galette', 'banane', 'dattes']);
+      if (fruit) { free[fruit] = 'G'; if (g === 'pain_mie') fixed.pain_mie = 25; else if (g === 'galette') fixed.galette = 14; } else if (g) free[g] = 'G'; // fruit choisi : 1 tranche de pain et le fruit
       const l = pickRot(['emmental', 'beurre'], i) || pick(['cacahuete']); if (l) free[l] = 'L';
-      return prise('Collation de l’après-midi', T.pd, {}, free, { note: g === 'pain_mie' && p && p !== 'whey' ? 'Sandwich à préparer la veille.' : '' });
+      return withFruit(prise('Collation de l’après-midi', T.pd, fixed, free, { note: g === 'pain_mie' && p && p !== 'whey' ? (fruit ? 'Petit sandwich (1 tranche pliée) et fruit.' : 'Sandwich à préparer la veille.') : '' }), key, list, null, fruit);
     };
     const shaker = () => {
-      const fixed = { creatine_npl: has('creatine_npl') ? 45 : 0, pompote: has('pompote') ? 90 : 0 };
+      const fixed = { creatine_npl: scoop, pompote: has('pompote') ? 90 : 0 };
       const free = {};
-      if (has('whey')) free.whey = 'P';
+      const w = takeWhey(); if (w) free[w] = 'P';
       const g = pick(['bonbons', 'jus', 'dattes', 'miel', 'banane']); if (g) free[g] = 'G';
-      const note = (fixed.creatine_npl ? 'Créatine NPL dans 300 ml d’eau, de 15 minutes avant jusqu’à la fin de la séance' : 'Pendant la séance : les glucides rapides')
-        + (fixed.pompote ? ', avec 1 Pom’Potes' : '') + '. Juste après : ' + (has('whey') ? 'whey à l’eau' : 'une source de protéines') + (g ? ' et ' + F[g].name.toLowerCase() : '') + '.';
-      return prise('Boisson et shaker de la séance', T.shaker, fixed, free, { note });
+      const note = (fixed.creatine_npl ? 'Créatine : 2e scoop dans un verre d’eau, 15 minutes avant la séance' : 'Pendant la séance : les glucides rapides')
+        + (fixed.pompote ? (scoop ? '. Pendant la séance : 1 Pom’Potes' : ', avec 1 Pom’Potes') : '') + '. Juste après : ' + (w ? 'whey à l’eau' : 'une source de protéines') + (g ? ' et ' + F[g].name.toLowerCase() : '') + '.';
+      return prise('Boisson et shaker de la séance', plusG(T.shaker, -scoopG), fixed, free, { note });
     };
     const pdRepos = () => {
       const fixed = { oeuf: has('oeuf') ? 100 : 0, jambon_poulet: has('jambon_poulet') ? 30 : 0, pain_mie: has('pain_mie') ? 75 : 0 };
       const free = {};
       const g = pick(['mangue', 'banane', 'ananas', 'dattes', 'pompote']) || (!fixed.pain_mie ? pick(['galette']) : null); if (g) free[g] = 'G';
-      if (!fixed.oeuf && !fixed.jambon_poulet) { const p = pick(['poulet', 'thon', 'whey']); if (p) free[p] = 'P'; }
+      if (!fixed.oeuf && !fixed.jambon_poulet) { const p = pick(['poulet', 'thon']) || takeWhey(); if (p) free[p] = 'P'; }
       return prise('Petit déjeuner', T.repas, fixed, free, { note: 'Œufs au plat ou brouillés, tartines' + (fixed.jambon_poulet ? ' et 1 tranche de jambon de poulet' : '') + '.' });
     };
     const collRepos = lunchProt => {
@@ -224,12 +245,14 @@
       const free = {};
       const p = pick(['poulet', 'thon', 'oeuf'].sort((a, b) => (a === lunchProt) - (b === lunchProt))); if (p) free[p] = 'P';
       const l = pick(['emmental', 'cacahuete', 'beurre']); if (l) free[l] = 'L';
-      const g = pick(['ananas', 'papaye', 'mandarine', 'banane', 'dattes', 'bonbons']); if (g) free[g] = 'G';
-      return prise('Collation de l’après-midi', T.repas, fixed, free, { note: fixed.pain_mie ? 'Sandwich' + (p ? ' ' + F[p].name.toLowerCase() : '') + (l === 'emmental' ? ' et emmental' : '') + ', à préparer la veille.' : '' });
+      const key = 'Repos|gouter', list = extra.concat(['ananas', 'papaye', 'mandarine', 'mangue', 'letchi', 'banane', 'dattes'].filter(has));
+      const auto = extra.length ? extra[3 % extra.length] : pick(['ananas', 'papaye', 'mandarine', 'banane', 'dattes', 'mangue', 'letchi', 'bonbons']);
+      const g = chosenFruit(key, list, auto); if (g) free[g] = 'G';
+      return withFruit(prise('Collation de l’après-midi', T.repas, fixed, free, { note: fixed.pain_mie ? 'Sandwich' + (p ? ' ' + F[p].name.toLowerCase() : '') + (l === 'emmental' ? ' et emmental' : '') + ', à préparer la veille.' : '' }), key, list, auto, g);
     };
     const dodo = () => {
       const free = {};
-      if (has('whey')) free.whey = 'P';
+      const w = takeWhey(); if (w) free[w] = 'P';
       const l = pick(['cacahuete']); if (l) free[l] = 'L';
       return prise('Avant le coucher', T.dodo, {}, free, { note: 'Shaker de whey à l’eau et beurre de cacahuète à la cuillère.' });
     };
@@ -239,18 +262,25 @@
       : `Séance de ${d ? 'calisthénie' : 'CrossFit'} ${am(d) ? 'le matin' : 'l’après-midi'}`;
     const days = names.map((name, d) => {
       const own = slots.filter(s => s.day === d);
+      wheyLeft = WHEY_MAX;
+      // La whey va d'abord à la séance, puis au shaker du matin ou du coucher : ces prises sont calculées en premier.
+      const sh = d < 3 ? shaker() : null, coll = d < 3 ? matin(d, am(d)) : dodo();
       const meals = d < 3 && am(d)
-        ? [avant(d, true), shaker(), mainMeal(own[1]), collSeance(d), mainMeal(own[0]), matin(d, true)]
+        ? [avant(d, true), sh, mainMeal(own[1]), collSeance(d), mainMeal(own[0]), coll]
         : d < 3
-        ? [pdEnt(d), matin(d), mainMeal(own[0]), avant(d), shaker(), mainMeal(own[1])]
-        : [pdRepos(), mainMeal(own[0]), collRepos(own[0].prot), mainMeal(own[1]), dodo()];
+        ? [pdEnt(d), coll, mainMeal(own[0]), avant(d), sh, mainMeal(own[1])]
+        : [pdRepos(), mainMeal(own[0]), collRepos(own[0].prot), mainMeal(own[1]), coll];
+      const sansP = has('whey') && !wheyLeft ? meals.filter(m => m.macros.P < m.target[0] - 10).map(m => m.name) : [];
+      const limite = sansP.length ? [`Whey limitée à ${WHEY_MAX} prises par jour : il manque des protéines (${sansP.join(', ')}). Ajoutez des œufs, du jambon, du poulet ou du thon.`] : [];
       const total = { P: 0, L: 0, G: 0, kcal: 0 };
       meals.forEach(m => NUT.forEach(n => total[n] += m.macros[n]));
-      return { name, type: d < 3 ? 'training' : 'rest', desc: desc(d), meals, breakfasts: [], total, warnings: warnings.concat(meals.flatMap(m => m.alerts || [])) };
+      return { name, type: d < 3 ? 'training' : 'rest', desc: desc(d), meals, breakfasts: [], total, warnings: warnings.concat(limite, meals.flatMap(m => m.alerts || [])) };
     });
 
     const needs = {};
     days.forEach((day, d) => day.meals.forEach(m => Object.entries(m.q).forEach(([k, v]) => { needs[k] = (needs[k] || 0) + v * (d === 3 ? 4 : 1); })));
+    const oublies = extra.filter(k => !needs[k]).map(k => F[k].name.toLowerCase());
+    if (oublies.length) warnings.push(`Fruits cochés mais pas encore placés : ${oublies.join(', ')}. Choisissez-les dans une collation de Mes menus.`);
     const weekly = {};
     slots.forEach(s => { if (s.carb) weekly[s.carb] = (weekly[s.carb] || 0) + s.w; });
     return { days, needs, warnings, carbsPerWeek: weekly };
@@ -270,7 +300,9 @@
     mangue: v => `≈ ${Math.ceil(v / 230)} mangue(s)`, ananas: v => `≈ ${Math.ceil(v / 350)} ananas Victoria`,
     letchi: v => `≈ ${up50(v * 1.7)} g avec la peau`, papaye: v => `≈ ${up50(v * 1.5)} g entière`, mandarine: v => `≈ ${Math.ceil(v / 70)} mandarines`, thon: v => `≈ ${Math.ceil(v / 100)} petites boîtes égouttées`,
     sardines: v => `≈ ${Math.ceil(v / 90)} boîte(s)`, oeuf: v => `${Math.ceil(v / 50 / 12)} boîte(s) de 12`,
-    whey: v => `≈ ${Math.round(v / 43)} doses de 43 g`, creatine_npl: v => `${Math.round(v / 45)} doses de 45 g`,
+    whey: v => `≈ ${Math.round(v / 43)} doses de 43 g`, creatine_npl: v => `≈ ${fmt(v)} g de poudre, 2 scoops par jour de séance`,
+    pomme: v => `≈ ${Math.ceil(v / 140)} pomme(s)`, poire: v => `≈ ${Math.ceil(v / 140)} poire(s)`, orange: v => `≈ ${Math.ceil(v / 150)} orange(s)`, kiwi: v => `≈ ${Math.ceil(v / 75)} kiwi(s)`,
+    raisin: v => `≈ ${up50(v * 1.05)} g en grappe`, fraise: v => `≈ ${up50(v * 1.05)} g en barquette`, peche: v => `≈ ${Math.ceil(v / 120)} pêche(s)`, pasteque: v => `≈ ${up50(v * 1.8)} g avec la peau`,
     banane: v => `≈ ${Math.ceil(v / 110)} bananes`, legumes: () => 'Frais ou surgelés', jus: v => v <= 1000 ? '1 litre' : `${Math.ceil(v / 1000)} litres`
   };
   function shopping(engine, needs) {

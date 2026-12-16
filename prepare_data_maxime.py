@@ -127,11 +127,11 @@ Le choix se fait pour chaque journée de séance. Les cibles de la journée rest
 
 | Séance le matin | Cible | Séance l’après-midi | Cible |
 | --- | --- | --- | --- |
-| Petit déjeuner avant la séance | 27 / 10 / 45 | Petit déjeuner | 27 / 15 / 22 |
-| Boisson et shaker de la séance | 27 / 1 / 67 | Collation du matin | 27 / 15 / 22 |
+| Petit déjeuner avant la séance, créatine comprise | 27 / 10 / 61 | Petit déjeuner, créatine comprise | 27 / 15 / 38 |
+| Boisson et shaker de la séance | 27 / 1 / 51 | Collation du matin | 27 / 15 / 22 |
 | Déjeuner après la séance | 27 / 10 / 75 | Déjeuner | 27 / 15 / 30 |
 | Collation de l’après-midi | 27 / 15 / 22 | Collation avant la séance | 27 / 10 / 45 |
-| Dîner | 27 / 15 / 30 | Boisson et shaker de la séance | 27 / 1 / 67 |
+| Dîner | 27 / 15 / 30 | Boisson et shaker de la séance | 27 / 1 / 51 |
 | Avant le coucher | 27 / 15 / 22 | Dîner après la séance | 27 / 10 / 75 |
 ''')})
 # Catalogue pour le planificateur du site (dist/planner.js) : l'utilisateur choisit ses aliments dans « Mes courses »,
@@ -152,11 +152,16 @@ labels['nouilles'] = 'Nouilles instantanées Wai Wai'
 units['nouilles'] = (60, 'paquet', 'paquets', 'bloc sec, 1 paquet de 60 g')
 
 states['beurre'] = 'Paysan Breton, pesé'
+AUTRES = ['pomme', 'poire', 'orange', 'kiwi', 'raisin', 'fraise', 'peche', 'pasteque']  # proposés, non cochés au départ
+labels.update({'pomme': 'Pomme', 'poire': 'Poire', 'orange': 'Orange', 'kiwi': 'Kiwi', 'raisin': 'Raisin', 'fraise': 'Fraises', 'peche': 'Pêche', 'pasteque': 'Pastèque'})
+states.update({'pomme': 'avec la peau, sans trognon', 'poire': 'avec la peau, sans trognon', 'orange': 'sans peau', 'kiwi': 'sans peau', 'raisin': 'sans la grappe', 'fraise': 'équeutées', 'peche': 'sans peau ni noyau', 'pasteque': 'sans peau ni pépins'})
+units['creatine_npl'] = (22.5, 'scoop', 'scoops', '22,5 g le scoop, dans un verre d’eau')
 FR = ['mangue', 'ananas', 'letchi', 'papaye', 'mandarine']
 cats = [('Protéines', ['oeuf', 'poulet', 'thon', 'sardines', 'steak', 'jambon_poulet', 'emmental', 'whey']),
         ('Glucides lents', ['riz', 'pates', 'nouilles', 'pdt', 'pain_mie', 'galette']),
         ('Glucides rapides', ['banane', 'dattes', 'pompote', 'bonbons', 'miel', 'jus', 'creatine_npl']),
         ('Fruits de La Réunion', ['mangue', 'ananas', 'letchi', 'papaye', 'mandarine']),
+        ('Autres fruits', AUTRES),
         ('Légumes', ['haricots', 'tomate', 'concombre', 'legumes']),
         ('Matières grasses', ['cacahuete', 'huile', 'beurre'])]
 foods = {}
@@ -165,7 +170,8 @@ for cat, keys in cats:
         r = ref[k]
         foods[k] = {'name': labels[k], 'cat': cat, 'P': r['P'], 'L': r['L'], 'G': r['G'], 'kcal': r['kcal'],
                     'state': units[k][3] if k in units else states.get(k, ''),
-                    **({'unit': list(units[k][:3])} if k in units else {}), **({'nouveau': True} if k in FR else {})}
+                    **({'unit': list(units[k][:3])} if k in units else {}), **({'nouveau': True} if k in FR else {}),
+                    **({'off': True} if k in AUTRES else {})}
 foods['sauce_huitre'] = {'name': labels['sauce_huitre'], 'cat': 'auto', 'P': ref['sauce_huitre']['P'], 'L': ref['sauce_huitre']['L'],
                          'G': ref['sauce_huitre']['G'], 'kcal': ref['sauce_huitre']['kcal'], 'state': states['sauce_huitre']}
 engine = {'foods': foods, 'categories': [c for c, _ in cats],
