@@ -5,7 +5,9 @@
    grammages arrondis à 5 g (huile au gramme, œufs à l'unité). Répartition des féculents et des protéines équilibrée
    sur la semaine (la journée de repos compte 4 fois).
    Séance le matin ou l'après-midi (choix par journée, « times ») : mêmes cibles par prise, remises dans l'ordre
-   pour que les glucides restent autour de la séance. Le total de la journée ne change pas. */
+   pour que les glucides restent autour de la séance. Le total de la journée ne change pas.
+   Choix par repas (« picks », clé « jour|type de repas ») : la protéine ou le féculent choisi remplace celui prévu
+   pour ce déjeuner ou ce dîner, sans redistribuer les autres. */
 (function () {
   const NUT = ['P', 'L', 'G', 'kcal'];
   const SLOW = ['riz', 'pates', 'pdt', 'nouilles'];
@@ -50,7 +52,7 @@
 
   const TRAINING = ['CrossFit', 'Calisthénie A', 'Calisthénie B'];
 
-  function plan(engine, selected, times = {}) {
+  function plan(engine, selected, times = {}, picks = {}) {
     const am = d => times[TRAINING[d]] === 'matin';
     const F = engine.foods, T = engine.targets;
     const has = k => selected.has(k);
@@ -101,6 +103,21 @@
       s.prot = best(okP, useP, s, 'prot', MEATS) || (has('oeuf') ? 'oeuf' : meats[0] || null);
       if (s.prot) useP[s.prot] = (useP[s.prot] || 0) + s.w;
     }
+    const mainProts = MEATS.concat('oeuf').filter(has), mainCarbs = SLOW.concat('pain_mie', 'galette').filter(has);
+    slots.forEach(s => {
+      s.key = `${s.day === 3 ? 'Repos' : TRAINING[s.day]}|${s.kind === 'repas' ? s.meal : s.kind}`;
+      s.auto = { prot: s.prot, carb: s.carb };
+      const want = picks[s.key] || {};
+      const prot = mainProts.includes(want.prot) ? want.prot : null, carb = mainCarbs.includes(want.carb) ? want.carb : null;
+      s.picked = !!(prot || carb);
+      if (prot) s.prot = prot;
+      if (carb) s.carb = carb;
+      // Viande grasse et nouilles (déjà grasses) : on change celui des deux qui n'a pas été choisi.
+      if (s.picked && s.carb === 'nouilles' && FATTY.includes(s.prot)) {
+        if (!carb) s.carb = carbs.find(c => c !== 'nouilles') || s.carb;
+        else if (!prot) s.prot = ['poulet', 'thon'].find(has) || s.prot;
+      }
+    });
     slots.forEach((s, i) => {
       const lean = s.prot === 'poulet' || s.prot === 'thon';
       s.egg = has('oeuf') && lean && s.carb !== 'nouilles' && (s.kind === 'midi' || s.meal === 'Déjeuner' || s.carb === 'riz');
@@ -110,6 +127,14 @@
       s.alt = carbs.filter(c => c !== s.carb && c !== 'nouilles').sort((a, b) => (useC[a] || 0) - (useC[b] || 0))[0]
         || pick(['pain_mie', 'galette']);
     });
+
+    function ecarts(m) {
+      const [P, L, G] = m.target, x = m.macros, out = [];
+      if (x.P < P - 4) out.push(`${fmt(x.P)} g de protéines pour ${fmt(P)} g visés`);
+      if (Math.abs(x.L - L) > 4) out.push(`${fmt(x.L)} g de lipides pour ${fmt(L)} g visés`);
+      if (Math.abs(x.G - G) > 8) out.push(`${fmt(x.G)} g de glucides pour ${fmt(G)} g visés`);
+      return out.map(t => `${m.name} : ${t}.`);
+    }
 
     function mainMeal(s) {
       const nouilles = s.carb === 'nouilles';
@@ -131,7 +156,12 @@
       else if (s.egg) notes.push('1 œuf dur, au plat ou brouillé, avec la viande ou le poisson.');
       if (s.fat === 'beurre') notes.push('Le beurre fond sur le féculent chaud.');
       if (s.kind === 'post') notes.push('40 à 60 minutes après la séance.');
-      return prise(s.meal, T[s.kind], fixed, free, { caps, note: notes.join(' ') });
+      const m = prise(s.meal, T[s.kind], fixed, free, { caps, note: '' });
+      if (s.picked && s.alt && s.alt !== s.carb && m.q[s.alt]) notes.push(`${F[s.alt].name} en complément, pour atteindre les glucides du repas.`);
+      m.note = notes.join(' ');
+      m.pick = { key: s.key, picked: s.picked, auto: s.auto, prot: s.prot, carb: s.carb, prots: mainProts, carbs: mainCarbs };
+      m.alerts = s.picked ? ecarts(m) : [];
+      return m;
     }
 
     // ---- Autres prises ------------------------------------------------------------------------------
@@ -216,7 +246,7 @@
         : [pdRepos(), mainMeal(own[0]), collRepos(own[0].prot), mainMeal(own[1]), dodo()];
       const total = { P: 0, L: 0, G: 0, kcal: 0 };
       meals.forEach(m => NUT.forEach(n => total[n] += m.macros[n]));
-      return { name, type: d < 3 ? 'training' : 'rest', desc: desc(d), meals, breakfasts: [], total };
+      return { name, type: d < 3 ? 'training' : 'rest', desc: desc(d), meals, breakfasts: [], total, warnings: warnings.concat(meals.flatMap(m => m.alerts || [])) };
     });
 
     const needs = {};

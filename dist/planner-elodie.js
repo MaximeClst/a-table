@@ -4,7 +4,8 @@
    (viande, féculent, fruit, légume…), puis les leviers de la prise sont recalculés sur ses cibles V13 :
    protéines par la viande ou le fromage blanc, lipides par l'huile ou le beurre de cacahuète (le steak sans huile),
    glucides par le fruit ou le féculent. Une seule viande par repas, 100 g de légumes par prise solide,
-   poids cuits, lipides à 1 g près de la cible (sinon un avertissement). */
+   poids cuits, lipides à 1 g près de la cible (sinon un avertissement).
+   Choix par repas (« picks », clé « jour|repas ») : même calcul, avec la viande ou le féculent demandé. */
 (function () {
   const NUT = ['P', 'L', 'G', 'kcal'];
   const MEATS = ['poulet', 'thon', 'steak', 'sardines'];
@@ -38,7 +39,7 @@
   }
   const fr = x => String(Number(x.toFixed(1))).replace('.', ',');
 
-  function plan(engine, selected) {
+  function plan(engine, selected, times = {}, picks = {}) {
     const F = engine.foods, has = k => selected.has(k);
     const warnings = new Set();
     let dayWarn = [];
@@ -72,16 +73,31 @@
       return chain.find(c => has(c) && !(c in q)) || null;
     }
 
+    const mainProts = MEATS.concat('oeuf').filter(has), mainCarbs = CARBS.concat(BREADS).filter(has);
     function adapt(prise, dayName, dayMain) {
+      if (!isMain(prise.name)) return adaptWith(prise, dayMain, {});
+      const key = `${dayName}|${prise.name}`, want = picks[key] || {}, base = Object.keys(prise.q);
+      const force = { prot: mainProts.includes(want.prot) ? want.prot : null, carb: mainCarbs.includes(want.carb) ? want.carb : null };
+      const m = adaptWith(prise, dayMain, force);
+      const auto = { prot: base.find(k => MEATS.includes(k) && has(k)) || null, carb: base.find(k => CARBS.includes(k) && has(k)) || null };
+      m.pick = { key, picked: !!(force.prot || force.carb), auto, prot: mainProts.find(k => k in m.q) || null,
+        carb: mainCarbs.find(k => k in m.q) || null, prots: mainProts, carbs: mainCarbs };
+      return m;
+    }
+
+    function adaptWith(prise, dayMain, force) {
       const q0 = prise.q;
       const T = { P: prise.target[0], L: prise.target[1], G: prise.target[2] };
       const main = isMain(prise.name);
-      if (Object.keys(q0).every(has)) {
+      const forced = k => { const r = MEATS.includes(k) ? force.prot : CARBS.includes(k) ? force.carb : null; return r && r !== k ? r : null; };
+      if (Object.keys(q0).every(k => has(k) && !forced(k))) {
         Object.keys(q0).forEach(count);
         return { name: prise.name, q: { ...q0 }, macros: apports(F, q0), note: prise.note || '', target: prise.target, changed: false };
       }
-      const q = {}, subs = [], dropped = [];
+      const q = {}, subs = [], chosen = [], dropped = [];
       for (const [k, v] of Object.entries(q0)) {
+        const f = forced(k);
+        if (f) { q[f] = v; chosen.push([k, f]); continue; }
         if (has(k)) { q[k] = v; continue; }
         const r = replacement(k, prise, { ...q0, ...q }, dayMain);
         if (!r || r in q) { dropped.push(k); continue; }
@@ -123,8 +139,10 @@
       if (T.P != null && m.P < T.P - 4) warn(`${where} : ${fr(m.P)} g de protéines pour ${fr(T.P)} g visés.`);
       if (T.G != null && Math.abs(m.G - T.G) > 6) warn(`${where} : ${fr(m.G)} g de glucides pour ${fr(T.G)} g visés.`);
       const name = k => F[k].name.charAt(0).toLowerCase() + F[k].name.slice(1);
-      const parts = subs.map(([a, b]) => `${name(b)} au lieu de ${name(a)}`).concat(dropped.map(a => `sans ${name(a)}`));
-      let note = 'Adapté à vos aliments : ' + parts.join(' ; ') + '.';
+      const swap = ([a, b]) => `${name(b)} au lieu de ${name(a)}`;
+      const parts = subs.map(swap).concat(dropped.map(a => `sans ${name(a)}`));
+      let note = [chosen.length ? 'Votre choix : ' + chosen.map(swap).join(' ; ') + '.' : '',
+        parts.length ? 'Adapté à vos aliments : ' + parts.join(' ; ') + '.' : ''].filter(Boolean).join(' ');
       if (meat === 'steak' && main) note += ' Steak sans matière grasse ajoutée.';
       if (r.oeuf && r.fromage_blanc && prise.name === 'Collation de l’après-midi') note += ' Flan œuf et fromage blanc comme d’habitude.';
       return { name: prise.name, q: r, macros: m, note, target: prise.target, changed: true };
